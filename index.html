@@ -977,6 +977,11 @@
       color: var(--text-dark);
       margin-bottom: 14px;
       max-width: 880px;
+      /* PC 端整句居中摆放（960px 内居中，两侧留白对称）；
+         窄屏在移动端样式表里恢复左对齐，长句左对齐更好读 */
+      margin-left: auto;
+      margin-right: auto;
+      text-align: center;
     }
     .analysis-grid {
       display: grid;
@@ -1055,6 +1060,10 @@
       max-width: 1560px;
       align-items: center;
       gap: clamp(14px, 1.6vw, 26px);
+    }
+    /* 获奖证书整块与上面「9 月 30 号」那行拉开距离，让它成为独立的一段 */
+    .contest-layout + .contest-layout-award {
+      margin-top: 96px;
     }
     /* 两侧证书列：显式宽度（不再靠 flex 抢剩余空间）。
        上一版实测 1440px→480、1920px→514，这里统一收到其 0.91 倍：
@@ -1411,6 +1420,10 @@
     .dida-ring-stage--phone .dida-ring-item {
       transition: none;                      /* 面的角度固定，别叠 0.35s 位移过渡 */
     }
+    /* 亮度必须与位置同步：--dim 由脚本逐帧写入，若再叠 0.5s 的 opacity 过渡，
+       每帧都会重新起算，切换时亮度会明显落后于卡片（实测要 895ms 才真正变亮）。
+       手机端的转动本身已由 JS 缓动，这里去掉过渡，亮度即跟手 */
+    .dida-ring-stage--phone .dida-veil { transition: none; }
     .dida-ring-stage--phone .dida-ring-item .dida-frame { aspect-ratio: 1280 / 2772; }
 
     /* 悬停：手机端三张上浮；环形里的图靠转动，不做位移（否则会打乱 3D 位置） */
@@ -2430,26 +2443,23 @@
         box-shadow: 0 10px 26px rgba(24, 42, 32, 0.18);
       }
 
+      /* 实习证明下方只保留第一张手机截图，居中排在正下方 */
       .identity-rail {
-        display: flex;
-        gap: var(--m-rail-gap);
-        margin: 14px calc(var(--m-gutter) * -1) 0;
-        padding: 0 var(--m-gutter) 8px;
-        overflow-x: auto;
-        overflow-y: hidden;
-        scroll-snap-type: x proximity;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
+        display: block;
+        margin: 14px 0 0;
+        padding: 0;
+        overflow: visible;
       }
-      .identity-rail::-webkit-scrollbar { display: none; }
 
-      .xingchen-item {
-        position: static;
-        flex: 0 0 auto;
-        width: 62vw;
-        max-width: 250px;
+      .xingchen-item { display: none; }
+
+      .xingchen-item:first-of-type {
+        display: block;
+        width: min(66vw, 280px);
+        max-width: none;
+        margin: 0 auto;
         transform: none;
-        scroll-snap-align: center;
+        border-radius: 12px;
         box-shadow: 0 10px 24px rgba(24, 42, 32, 0.18);
       }
 
@@ -2639,6 +2649,7 @@
         font-size: 15px;
         line-height: 1.72;
         margin-bottom: 18px;
+        text-align: left;
       }
       .analysis-grid { gap: 18px; }
       .analysis-cap { font-size: 13px; line-height: 1.6; gap: 8px; margin-top: 10px; }
@@ -3327,10 +3338,12 @@
         const group = img.getAttribute("data-zoom-group");
         let list;
         if (group) {
-          list = Array.prototype.map.call(
+          // 只收当前真正可见的成员：窄屏会把部分同组图隐藏掉，
+          // 若不过滤，灯箱里仍能左右滑到看不见的那几张
+          list = Array.prototype.filter.call(
             document.querySelectorAll('img.zoomable[data-zoom-group="' + group + '"]'),
-            function (el) { return el.getAttribute("src"); }
-          );
+            function (el) { return el.getClientRects().length > 0; }
+          ).map(function (el) { return el.getAttribute("src"); });
         } else {
           list = [img.getAttribute("src")];
         }
@@ -4337,8 +4350,9 @@
 
         const STEP = 360 / items.length;
         const isPhone = stage.classList.contains("dida-ring-stage--phone");
-        // 棱柱必须看得到翻转过程，所以手机端给过渡；PC 端保持瞬切
-        const ANIM_MS = isPhone ? 560 : 0;
+        // 棱柱必须看得到翻转过程，所以手机端给过渡；PC 端保持瞬切。
+        // 时长收到 440ms：再长的话「点下去→卡片到位」的空档感明显。
+        const ANIM_MS = isPhone ? 440 : 0;
         const dimCap = isPhone ? 0.5 : 0.68;   // 竖版图面积小，侧卡压得轻一点，仍看得出是哪一屏
         let rot = 0;
         let rafId = 0;
@@ -4446,7 +4460,10 @@
           const step = function (now) {
             if (!animStart) animStart = now;
             const p = Math.min(1, (now - animStart) / ANIM_MS);
-            rot = animFrom + (animTo - animFrom) * (isPhone ? easeInOutCubic(p) : easeOutCubic(p));
+            // 点击切换一律用 easeOutCubic：起步即冲、末尾收住。
+            // 手机端原先是 easeInOutCubic，前 1/4 时长只走 6%，点下去像没反应，
+            // 亮度也跟着一起「慢慢启动」，观感就是切换有明显延迟。
+            rot = animFrom + (animTo - animFrom) * easeOutCubic(p);
             render();
             if (p < 1) {
               rafId = requestAnimationFrame(step);
