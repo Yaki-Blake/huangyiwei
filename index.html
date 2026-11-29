@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>黄义威 - 个人介绍</title>
   <style>
     /* ========== 全局变量 ========== */
@@ -941,7 +941,9 @@
           不能改 DOM 顺序——横屏的「左文右图」正是依赖这个顺序。 */
     @media (max-width: 768px) {
       .contest-layout {
-        flex-direction: column-reverse;
+        /* 竖屏：文字在上、图在下。DOM 顺序本身就是「文字 → 图」，
+           这里用 column（不是 column-reverse），读者先读到成绩再看到图 */
+        flex-direction: column;
         align-items: stretch;
         gap: 20px;
       }
@@ -1255,7 +1257,10 @@
        PC 端做成 3D 环形轮播：六张 1630×1070 桌面截图等分排在一个竖轴圆环上，
        整环先向后推 R 再整体旋转，于是最前面那张落在 z=0（保持原大），左右两侧
        向后退、随透视自然变小——圆心在图片后方。拖拽可大幅转动，轻点图片切下一张。
-       每张图的名字固定在图正下方，跟着卡片一起转动；手机端三张 1280×2772 竖版截图并排居中。 */
+       每张图的名字固定在图正下方，跟着卡片一起转动；
+       手机端四张 1280×2772 竖版截图则做成真正的 3D 四棱柱（.dida-ring-stage--phone）：
+       每张图是柱体的一个面，整环绕 Y 轴转动，翻转过程本身就是切换动画，
+       比平面位移的伪 3D 更接近“转动一个实物”的手感。 */
     .dida-showcase {
       width: 100%;
       max-width: 1180px;
@@ -1333,9 +1338,10 @@
        每张图的名字固定在图下方、跟着卡片一起转。拖拽可大幅转动，点两侧的图可切换。 */
     .dida-ring-stage {
       --dida-w: clamp(336px, 48vw, 648px);   /* 原 clamp(280px,40vw,540px) 的 1.2 倍 */
+      --dida-h-ratio: 0.6564;                /* 图框高 / 宽：PC 端 1630×1070 */
       position: relative;
       width: 100%;
-      height: calc(var(--dida-w) * 0.6564 + 66px);
+      height: calc(var(--dida-w) * var(--dida-h-ratio) + 66px);
       perspective: calc(var(--dida-w) * 2.55);   /* 只用来让 rotateY 产生侧向透视 */
       perspective-origin: 50% 46%;
       overflow: hidden;                        /* 转到侧后方的边角裁掉，不产生横向滚动条 */
@@ -1385,15 +1391,27 @@
       pointer-events: none;
     }
 
-    /* 手机端：三张竖版截图并排居中 */
-    .dida-phones {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 24px;
-      max-width: 756px;
-      margin: 0 auto;
+    /* 手机端：四张 1280×2772 竖版截图 = 正四棱柱的四条侧棱
+       每张图位于圆周 90° 等分的位置上（x=R·sinθ, z=R·cosθ−R），始终正对镜头；
+       整体绕 Y 轴转动时靠真实 3D 纵深近大远小，不会像贴在柱面上那样翻到看不见。
+       交互仍是拖拽转动 / 点侧面切到正面 / 点正面那张放大看细节。 */
+    .dida-ring-stage--phone {
+      --dida-w: clamp(188px, 25vw, 288px);
+      --dida-h-ratio: 2.1656;                /* 2772 / 1280 */
+      perspective: calc(var(--dida-w) * 2.55);
+      perspective-origin: 50% 50%;
     }
-    .dida-phone .dida-frame { aspect-ratio: 1280 / 2772; }
+    .dida-ring-stage--phone .dida-ring {
+      transform-style: preserve-3d;
+      /* 3D 里侧卡位于 ring 平面之后，ring 自身虽透明却会挡住鼠标命中；
+         让容器不接收指针事件，由下面显式 auto 的卡片接住点击 */
+      pointer-events: none;
+    }
+    .dida-ring-stage--phone .dida-ring-item { pointer-events: auto; }
+    .dida-ring-stage--phone .dida-ring-item {
+      transition: none;                      /* 面的角度固定，别叠 0.35s 位移过渡 */
+    }
+    .dida-ring-stage--phone .dida-ring-item .dida-frame { aspect-ratio: 1280 / 2772; }
 
     /* 悬停：手机端三张上浮；环形里的图靠转动，不做位移（否则会打乱 3D 位置） */
     @media (hover: hover) and (pointer: fine) {
@@ -1403,13 +1421,12 @@
       }
     }
 
-    /* 平板：间距收一点，圆环宽度靠 40vw 自适应 */
+    /* 平板：间距收一点，圆环宽度靠 vw 自适应 */
     @media (max-width: 900px) {
       .dida-showcase { gap: 28px; }
-      .dida-phones { gap: 18px; }
     }
 
-    /* 手机：圆环缩小；三张手机截图改成横向滑动的长条 */
+    /* 手机：两个圆环各自缩小，仍保持同样的切换手感 */
     @media (max-width: 640px) {
       .dida-showcase { gap: 22px; }
       .dida-group-head {
@@ -1421,21 +1438,9 @@
       .dida-name { margin-top: 8px; font-size: 11px; letter-spacing: 1px; }
       .dida-ring-stage {
         --dida-w: min(76vw, 340px);
-        height: calc(var(--dida-w) * 0.6564 + 58px);
+        height: calc(var(--dida-w) * var(--dida-h-ratio) + 58px);
       }
-      .dida-phones {
-        display: flex;
-        max-width: none;
-        overflow-x: auto;
-        scroll-snap-type: x mandatory;
-        -webkit-overflow-scrolling: touch;
-        padding-bottom: 8px;
-      }
-      .dida-phone {
-        flex: 0 0 62%;
-        max-width: 240px;
-        scroll-snap-align: start;
-      }
+      .dida-ring-stage--phone { --dida-w: min(54vw, 210px); }
     }
 
     /* Codex 图片持续冷颤震动 */
@@ -2090,9 +2095,9 @@
         padding: 0 4%;
       }
     }
-    /* 联系栏手机端强制居中（高优先级 + !important 兜底，置于样式表末尾确保覆盖基础左对齐；
-       断点提到 1024px，覆盖手机横屏 / 桌面版网站模式等 >900px 场景） */
-    @media (max-width: 1024px) {
+    /* 联系栏 769–1024px（平板横屏 / 桌面窗口收窄）沿用原来的居中兜底，
+       断点下限取 769px：≤768px 由文末的移动端版式全权接管，两套规则不重叠 */
+    @media (min-width: 769px) and (max-width: 1024px) {
       #contact .contact-layout {
         display: block !important;
         width: 100% !important;
@@ -2122,6 +2127,630 @@
         height: 260px !important;
       }
     }
+    /* 竖屏专用的换行标记：桌面保持单行，≤768px 才生效（见第 6 节） */
+    .m-br { display: none; }
+
+    /* 导航文案的两套写法：默认只显示长名（PC 原样），竖屏由 media query 翻转 */
+    .nav-s { display: none; }
+
+    /* 星辰三图的容器只为竖屏轨道而加。桌面必须「不存在」：
+       769–900px 区间 .identity-stage 是 flex，而 .xingchen-item 在那一段是
+       width: calc((100% - 32px)/3) 的百分比宽度，若容器按块级占位则宽 0，
+       三张图会被压成 0×0。display: contents 让它们重新直接参与父级 flex 布局，
+       与加容器之前逐像素一致。 */
+    .identity-rail { display: contents; }
+
+    /* ==================================================================
+       竖屏移动端版式（≤768px）
+       ------------------------------------------------------------------
+       设计判断（为什么不是继续打补丁）：
+       1) 手机用的是竖版浅色插画 xiaohei.jpg（平均亮度 220），桌面用深色森林
+          xiaohei.png（133）。因此桌面那套「白字浮在插画上」在手机上是 1.4:1，
+          物理上不可读——这不是字号问题，是版面材料问题。
+       2) 所以手机端换一套材料：插画退为「封面」，内容纸张从封面里长出来。
+          · 封面：#self 首屏、#summer 章节页——插画可见，内容放在白色卡片上
+          · 内页：其余栏目一律米白纸面（--m-paper）+ 深墨字（--m-ink）
+          纸面上的白卡片、深色 pill、蓝色标题沿用桌面既有语言，不新增视觉词汇。
+       3) 横排的三类图集（证书、聊天记录、设备截图）统一走「横向吸附轨道」，
+          一个手势模型贯穿全站；桌面端的胶片环 / 3D 环保持不变。
+       所有规则都写在样式表末尾，靠层叠顺序覆盖，除了 .self-tag 那些
+       行内 font-size / --tx 之外不使用 !important。
+       ================================================================== */
+    @media (max-width: 768px) {
+
+      /* ---------- 0. 令牌 ---------- */
+      :root {
+        --m-paper: #FCFAF2;               /* 纸面：比插画的米黄更冷半档，避免糊成一片 */
+        --m-ink: #17261D;                 /* 主墨色：纸面上 15:1 */
+        --m-ink-2: #4C5F53;               /* 次级墨色：纸面上 6.4:1 */
+        --m-line: rgba(23, 38, 29, 0.10);
+        --m-nav-h: 58px;
+        --m-gutter: 18px;
+        --m-rail-gap: 12px;
+      }
+
+      /* ---------- 1. 版面节奏 ---------- */
+      /* 竖屏不再用 100vh 撑高度：内容不足时会留下整屏空白，长页面显得断裂 */
+      section,
+      section.section-white,
+      section.section-transparent {
+        min-height: 0;
+        padding: calc(var(--m-nav-h) + env(safe-area-inset-top, 0px) + 22px) var(--m-gutter) 52px;
+        background: var(--m-paper);
+      }
+
+      #self,
+      #summer {
+        background: transparent;
+      }
+
+      #certificates { padding-bottom: 44px; }
+      #film { padding-bottom: 44px; }
+      #contest {
+        padding: calc(var(--m-nav-h) + env(safe-area-inset-top, 0px) + 22px) var(--m-gutter) 46px;
+      }
+      #contact { padding-bottom: 32px; }
+
+      .section-title {
+        font-size: 26px;
+        letter-spacing: 5px;
+        margin-bottom: 26px;
+      }
+
+      /* 进场位移按手机视口收小：80px 的位移在 300px 高的卡片上像「翻页」 */
+      .reveal { transform: translateY(32px); }
+      .reveal.from-top { transform: translateY(-32px); }
+
+      /* ---------- 2. 导航 ---------- */
+      /* 竖屏取消 nav 的 backdrop-filter：它会让 nav 成为 fixed 后代的包含块，
+         右下角悬浮的音乐胶囊会被困在导航条里；同时改成近不透明底色，
+         视觉上与原来的毛玻璃几乎无差（导航下面透出的只是页面底色） */
+      nav {
+        height: calc(var(--m-nav-h) + env(safe-area-inset-top, 0px));
+        padding: env(safe-area-inset-top, 0px) 12px 0;
+        justify-content: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.97);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+      }
+
+      /* 导航文案：PC 显示完整栏目名，竖屏换两字短名（不新增/删除任何栏目） */
+      .nav-s { display: inline; }
+      .nav-l { display: none; }
+
+      nav ul {
+        flex: 0 1 auto;
+        min-width: 0;
+        margin: 0 auto;
+        gap: 4px;
+        justify-content: center;
+        overflow-x: auto;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      nav ul::-webkit-scrollbar { display: none; }
+      nav li { flex: 0 0 auto; }
+
+      nav a {
+        height: 40px;
+        padding: 0 9px;
+        font-size: 12.5px;
+        letter-spacing: 0.5px;
+        display: flex;
+        align-items: center;
+        white-space: nowrap;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.55);
+        border-color: rgba(21, 101, 192, 0.16);
+        transition: background 0.22s ease, color 0.22s ease, border-color 0.22s ease;
+      }
+      /* 当前所在栏目标记（由文末的滚动监听写入 aria-current） */
+      nav a[aria-current="true"] {
+        background: var(--primary-blue);
+        border-color: var(--primary-blue);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(21, 101, 192, 0.26);
+      }
+      nav a:hover { transform: none; }
+
+      /* 音乐控制从导航里挪到右下角悬浮：
+         360px（安卓常见宽）下「6 个胶囊 + 播放器」放不进一行，最右的「联系」会被切掉；
+         悬浮位也正好落在单手拇指区，不必抬手去够顶部 */
+      .music-control {
+        position: fixed;
+        right: 12px;
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        top: auto;
+        left: auto;
+        transform: none;
+        z-index: 900;
+        padding: 5px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.88);
+        border-color: rgba(21, 101, 192, 0.16);
+        box-shadow: 0 10px 26px rgba(24, 42, 32, 0.16);
+        -webkit-backdrop-filter: blur(10px);
+        backdrop-filter: blur(10px);
+        opacity: 0.94;
+        transition: opacity 0.25s ease, transform 0.25s ease;
+      }
+      .music-control:active { opacity: 1; }
+      /* 滚动时让位：阅读过程中它不该一直压在图文上，停手 0.7s 后再出现 */
+      .music-control.is-quiet {
+        opacity: 0;
+        transform: translateY(6px);
+        pointer-events: none;
+      }
+      .music-info { display: none; }
+      .music-btns { flex-direction: column; gap: 5px; }
+      .music-btn { width: 36px; height: 36px; }
+      .music-btn svg { width: 14px; height: 14px; }
+      .music-btn:hover { transform: none; }
+
+      /* ---------- 3. 首屏：封面 ---------- */
+      #self {
+        min-height: 100svh;
+        padding: calc(var(--m-nav-h) + env(safe-area-inset-top, 0px) + 12px) var(--m-gutter) 40px;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .self-content {
+        flex-direction: column-reverse;   /* DOM 是「文字 → 照片」，反转后照片才在上、压住卡片 */
+        align-items: center;
+        gap: 0;
+        width: 100%;
+        max-width: 360px;
+        margin: 0 auto;
+      }
+
+      /* 头像压住卡片上沿一半，做成「照片别在纸上」，插画从四周露出来 */
+      .self-photo {
+        width: 124px;
+        height: 124px;
+        border-width: 5px;
+        margin-bottom: -44px;
+        position: relative;
+        z-index: 2;
+        box-shadow: 0 14px 34px rgba(22, 40, 30, 0.26);
+      }
+
+      .self-text {
+        width: 100%;
+        text-align: center;
+        background: #fff;
+        border-radius: 24px;
+        padding: 58px 16px 20px;
+        box-shadow: 0 18px 40px rgba(24, 42, 32, 0.16), 0 0 0 1px rgba(255, 255, 255, 0.9);
+      }
+
+      .self-prefix {
+        font-size: 12px;
+        letter-spacing: 6px;
+        color: var(--m-ink-2);
+        text-shadow: none;
+        margin-bottom: 4px;
+      }
+
+      .self-name {
+        font-size: clamp(38px, 11.5vw, 46px);
+        letter-spacing: 10px;
+        padding-left: 10px;   /* 抵消末字字距留下的右侧空隙，视觉才真正居中 */
+        color: var(--m-ink);
+        text-shadow: none;
+      }
+
+      /* 标签云：桌面的错落字号 + 负外边距在 342px 宽里必然互相压字，
+         竖屏改为等高胶囊按行排布，保留多色文字但不重叠 */
+      .self-tags {
+        margin-top: 16px;
+        max-width: none;
+        gap: 7px;
+        justify-content: center;
+      }
+
+      .self-tag {
+        font-size: 12.5px !important;
+        margin-top: 0 !important;
+        --tx: 0px !important;
+        --ty: 12px !important;
+        --rot: 0deg !important;
+        color: var(--m-ink-2);
+        background: rgba(21, 101, 192, 0.07);
+        border: 1px solid rgba(21, 101, 192, 0.15);
+        border-radius: 999px;
+        padding: 5px 10px;
+        letter-spacing: 0.5px;
+        text-shadow: none;
+      }
+
+      /* ---------- 4. 热心肠（聊天记录图集）---------- */
+      /* 竖屏不展示这一整块（桌面端保持原样） */
+      #skills { display: none; }
+      .kind-headline { margin-bottom: 18px; }
+      .kind-line-1 { font-size: clamp(22px, 6.8vw, 28px); letter-spacing: 5px; }
+      .kind-line-2 { font-size: clamp(34px, 10.6vw, 44px); letter-spacing: 5px; }
+
+      /* 115px 宽时的聊天截图完全读不出字；改成逐张可读的横向轨道 */
+      .comm-collage {
+        position: static;
+        min-height: 0;
+        flex: 0 0 auto;
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: var(--m-rail-gap);
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x proximity;
+        padding: 8px var(--m-gutter) 14px;
+        margin: 0 calc(var(--m-gutter) * -1);
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .comm-collage::-webkit-scrollbar { display: none; }
+
+      .comm-item {
+        position: static;
+        flex: 0 0 auto;
+        width: 76vw;
+        max-width: 300px;
+        scroll-snap-align: center;
+      }
+
+      /* ---------- 5. 另一个身份 ---------- */
+      #identity { padding-bottom: 46px; }
+      /* 竖屏只留图片，标题那一整块隐藏（桌面端保持原样） */
+      .identity-headline { display: none; }
+
+      .identity-line-1 {
+        font-size: clamp(24px, 7.2vw, 32px);
+        letter-spacing: 4px;
+        color: var(--m-ink);
+        text-shadow: none;
+      }
+      .identity-line-2 {
+        font-size: 13px;
+        letter-spacing: 0.5px;
+        color: var(--m-ink-2);
+        text-shadow: none;
+        margin-top: 8px;
+      }
+
+      .identity-stage { display: block; margin: 0; max-width: none; }
+      .identity-panel { max-width: none; padding: 0; }
+      .internship-slot { aspect-ratio: auto; }
+
+      /* 桌面为了压住虚线框位置用了 scale(1.4)，竖屏下会把 432px 宽的图顶进两侧留白 */
+      .internship-slot img {
+        transform: none;
+        border-radius: 12px;
+        box-shadow: 0 10px 26px rgba(24, 42, 32, 0.18);
+      }
+
+      .identity-rail {
+        display: flex;
+        gap: var(--m-rail-gap);
+        margin: 14px calc(var(--m-gutter) * -1) 0;
+        padding: 0 var(--m-gutter) 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .identity-rail::-webkit-scrollbar { display: none; }
+
+      .xingchen-item {
+        position: static;
+        flex: 0 0 auto;
+        width: 62vw;
+        max-width: 250px;
+        transform: none;
+        scroll-snap-align: center;
+        box-shadow: 0 10px 24px rgba(24, 42, 32, 0.18);
+      }
+
+      /* ---------- 6. 暑假章节页 ---------- */
+      #summer {
+        min-height: 74svh;
+        padding: calc(var(--m-nav-h) + env(safe-area-inset-top, 0px) + 20px) var(--m-gutter) 44px;
+        justify-content: center;
+        align-items: center;
+      }
+
+      /* 12 个字挤在一行会掉出一个孤零零的「么」；竖屏按 4/4/4 分三行，
+         纸签直接压在插画上，是转场，也是一次呼吸 */
+      .summer-headline {
+        display: inline-block;
+        background: #fff;
+        color: var(--m-ink);
+        text-shadow: none;
+        font-size: clamp(28px, 8.4vw, 34px);
+        letter-spacing: 4px;
+        line-height: 1.45;
+        padding: 24px 20px;
+        border-radius: 22px;
+        box-shadow: 0 18px 40px rgba(24, 42, 32, 0.16);
+      }
+      .m-br { display: inline; }
+
+      /* ---------- 7. 证书：自动跑马灯 → 可停的吸附轨道 ---------- */
+      .cert-group { margin-bottom: 30px; }
+      .cert-group-title {
+        font-size: 15px;
+        letter-spacing: 2px;
+        margin-bottom: 12px;
+        text-shadow: none;
+      }
+
+      /* 竖屏证书同样保持 PC 的自动滑动胶片环（无缝跑马灯 + 边缘虚化 + 按住可拖），
+         只把「一行几格」交给上面 @media (max-width: 900px) 的 --per: 2。
+         这里不再覆盖 .film / .film-track / .film-cell 的滑动与位移，交由脚本驱动。 */
+
+      .film .cert-name {
+        background: transparent;
+        color: var(--m-ink-2);
+        font-size: 12px;
+        padding: 7px 2px 0;
+        min-height: 0;
+        line-height: 1.45;
+      }
+
+      /* ---------- 8. 作品 / dida ---------- */
+      #works .section-title,
+      #contact .section-title {
+        color: var(--primary-blue);
+        text-shadow: none;
+      }
+      #works .section-title::after,
+      #contact .section-title::after {
+        background: var(--light-blue);
+        box-shadow: none;
+      }
+
+      .work-block { margin-bottom: 42px; }
+      .work-title-pill {
+        font-size: 15px;
+        padding: 8px 24px;
+        letter-spacing: 3px;
+        margin-bottom: 16px;
+      }
+      .work-link-img { border-radius: 10px; }
+
+      .soft-desc {
+        font-size: 16px;
+        line-height: 1.78;
+        letter-spacing: 0;
+        color: var(--m-ink);
+        text-shadow: none;
+        margin-bottom: 18px;
+        max-width: none;
+      }
+      .soft-desc-brand { font-size: 24px; }
+      .soft-cta { margin-bottom: 22px; }
+
+      .github-btn {
+        min-height: 44px;
+        padding: 0 22px;
+        font-size: 15px;
+        gap: 8px;
+      }
+
+      .dida-showcase { gap: 20px; }
+      .dida-group-head {
+        font-size: 12.5px;
+        letter-spacing: 2px;
+        color: var(--m-ink-2);
+        text-shadow: none;
+        margin-bottom: 8px;
+      }
+      .dida-group-head::after {
+        background: linear-gradient(90deg, rgba(23, 38, 29, 0.26), rgba(23, 38, 29, 0));
+      }
+
+      /* 竖屏的 dida 保持与 PC 完全一致：3D 环 + 拖拽转动 + 点图切下一张。
+         宽度只做「适配屏宽」的最小干预——手机上不给 --dida-w 一个下限，
+         clamp 的 48vw 在 360px 会掉到 173px，正卡小得读不出内容。
+         不写 position / overflow / transform，这些交给基础样式与脚本。 */
+      .dida-ring-stage {
+        --dida-w: clamp(248px, 76vw, 300px);
+        width: 100% !important;
+        margin: 0 !important;
+      }
+      /* 手机端竖图那组：正四棱柱的卡宽同样按屏宽给下限 */
+      .dida-ring-stage--phone {
+        --dida-w: clamp(200px, 56vw, 260px);
+      }
+
+      /* ---------- 9. 影视 ---------- */
+      .film-row {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        gap: var(--m-rail-gap);
+        overflow-x: auto;
+        overflow-y: hidden;
+        scroll-snap-type: x proximity;
+        padding: 4px var(--m-gutter) 10px;
+        margin: 0 calc(var(--m-gutter) * -1) 22px;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+      }
+      .film-row::-webkit-scrollbar { display: none; }
+
+      .film-photo {
+        flex: 0 0 auto;
+        width: 68vw;
+        max-width: 300px;
+        scroll-snap-align: center;
+      }
+      .film-name { font-size: 12.5px; margin-top: 8px; }
+
+      /* 460px 的 iframe 在手机里会形成「页中页」滚动陷阱：
+         脚本按文档真实高度撑开（见文末），这里只留兜底高度 */
+      .film-docs { gap: 16px; }
+      .film-doc {
+        position: relative;
+        width: 100%;
+        max-width: none;
+        border-radius: 14px;
+      }
+      .film-doc-title { font-size: 14px; padding: 12px 14px; }
+      /* 手指从 iframe 上起手时，浏览器会把滚动交给 iframe 内部的文档，
+         而文档本身没有溢出 → 整页卡住不动。竖屏把触摸交给父页面，
+         文稿是纯文本，不需要在框内交互 */
+      .film-doc-frame { height: 320px; pointer-events: none; }
+      .film-video { margin-top: 26px; }
+      .film-video-frame { border-radius: 12px; }
+
+      /* 折叠态：只露前 320px，底部渐隐 + 展开按钮（脚本按文档真实高度展开） */
+      .film-doc.is-collapsed::after {
+        content: "";
+        position: absolute;
+        left: 1px;
+        right: 1px;
+        bottom: 45px;
+        height: 76px;
+        background: linear-gradient(rgba(255, 255, 255, 0), #fff 78%);
+        border-radius: 0 0 13px 13px;
+        pointer-events: none;
+      }
+      .film-doc-toggle {
+        appearance: none;
+        -webkit-appearance: none;
+        width: 100%;
+        border: 0;
+        border-top: 1px solid var(--m-line);
+        background: #fff;
+        color: var(--primary-blue);
+        font: inherit;
+        font-size: 13px;
+        letter-spacing: 1px;
+        padding: 13px 12px;
+        cursor: pointer;
+      }
+
+      /* ---------- 10. 竞赛 ---------- */
+      #contest .section-title { margin-bottom: 20px; }
+      .contest-analysis { margin-bottom: 32px; }
+      .analysis-lead {
+        font-size: 15px;
+        line-height: 1.72;
+        margin-bottom: 18px;
+      }
+      .analysis-grid { gap: 18px; }
+      .analysis-cap { font-size: 13px; line-height: 1.6; gap: 8px; margin-top: 10px; }
+
+      .contest-layout { gap: 14px; }
+      .contest-layout + .contest-layout { margin-top: 30px; }
+      .contest-line-1 { font-size: 30px; }
+      .contest-line-2 { font-size: 16px; line-height: 1.6; }
+      .contest-line-3 { font-size: 14px; }
+      .contest-text-center .contest-line-1 { font-size: 26px; }
+      .contest-text-center .contest-line-2 { font-size: 15px; }
+      .contest-layout-award { gap: 10px; }
+
+      /* ---------- 11. 联系 ---------- */
+      .contact-layout {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+      }
+
+      .contact-info-group {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+        flex: none;
+      }
+
+      /* 25px 的字距 3px 在 354px 里必然横向溢出（邮箱被切掉）；
+         竖屏改成「图标 + 值 + 复制提示」的白卡行 */
+      .contact-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 56px;
+        padding: 12px 14px;
+        background: #fff;
+        border: 1px solid var(--m-line);
+        border-radius: 14px;
+        text-align: left;
+      }
+
+      .contact-icon { width: 22px; height: 22px; }
+      svg.contact-icon { fill: var(--m-ink); }
+
+      .contact-value {
+        font-size: 15px;
+        letter-spacing: 0;
+        line-height: 1.5;
+        color: var(--m-ink);
+        text-align: left;
+        padding-left: 0;
+        text-shadow: none;
+        word-break: break-all;
+      }
+      .contact-link { font-size: 14px; }
+      .contact-link a {
+        color: var(--m-ink);
+        border-bottom-color: rgba(23, 38, 29, 0.25);
+      }
+
+      .copyable::after {
+        content: "点击复制";
+        font-size: 10.5px;
+        font-weight: 500;
+        letter-spacing: 0;
+        color: var(--primary-blue);
+        background: rgba(21, 101, 192, 0.08);
+        border-radius: 6px;
+        padding: 2px 6px;
+        margin-left: 8px;
+        text-shadow: none;
+        white-space: nowrap;
+      }
+
+      .contact-qr {
+        width: 208px;
+        height: 208px;
+        margin: 4px auto 0;
+        border-width: 4px;
+        border-radius: 18px;
+      }
+
+      .site-footer {
+        background: var(--m-paper);
+        color: var(--m-ink-2);
+        text-shadow: none;
+        font-size: 12px;
+        padding: 4px var(--m-gutter) calc(26px + env(safe-area-inset-bottom, 0px));
+      }
+      .site-footer a {
+        color: var(--m-ink-2);
+        border-bottom-color: rgba(23, 38, 29, 0.2);
+      }
+
+      /* ---------- 12. 手感细节 ---------- */
+      a:focus-visible,
+      button:focus-visible,
+      .copyable:focus-visible,
+      .contact-link a:focus-visible {
+        outline: 2px solid var(--primary-blue);
+        outline-offset: 2px;
+        border-radius: 8px;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .self-photo { animation: none; }
+        .self-tag { animation: none; opacity: 1; }
+        .reveal.visible .summer-char { animation: none; }
+        .shiver-img { animation: none; }
+      }
+    }
   </style>
 </head>
 <body>
@@ -2134,8 +2763,8 @@
       <li><a href="#self">自我</a></li>
       <li><a href="#certificates">证书</a></li>
       <li><a href="#works">作品</a></li>
-      <li><a href="#film">影视项目</a></li>
-      <li><a href="#contest">竞赛项目</a></li>
+      <li><a href="#film" aria-label="影视项目"><span class="nav-l">影视项目</span><span class="nav-s">影视</span></a></li>
+      <li><a href="#contest" aria-label="竞赛项目"><span class="nav-l">竞赛项目</span><span class="nav-s">竞赛</span></a></li>
       <li><a href="#contact">联系</a></li>
     </ul>
     <div class="music-control">
@@ -2212,15 +2841,18 @@
         <!-- 实习证明位置（横版，先空着；白色虚线框已删除，此处仅占位） -->
         <div class="internship-slot"><img src="xiingchenshixizhengming.jpg" alt="实习证明" loading="lazy"></div>
       </div>
-      <img src="xingchen1.png"       alt="四川星辰科技" class="xingchen-item zoomable" data-zoom-group="xingchen" loading="lazy" style="--w:230px;--r:-7deg;--s:1.2;left:calc(-1% - 40px);top:-4%;">
-      <img src="xingchenjifen.png"   alt="星辰积分"     class="xingchen-item zoomable" data-zoom-group="xingchen" loading="lazy" style="--w:240px;--r:8deg;left:calc(78% + 60px);top:calc(-23% - 15px);">
-      <img src="xingchentuandui.png" alt="星辰团队"     class="xingchen-item zoomable" data-zoom-group="xingchen" loading="lazy" style="--w:280px;--r:-6deg;--s:1.15;left:80%;bottom:-40%;">
+      <!-- 竖屏下这三张手机截图改走横向轨道，需要一个共同容器（桌面端为静态元素，不影响绝对定位） -->
+      <div class="identity-rail">
+        <img src="xingchen1.png"       alt="四川星辰科技" class="xingchen-item zoomable" data-zoom-group="xingchen" loading="lazy" style="--w:230px;--r:-7deg;--s:1.2;left:calc(-1% - 40px);top:-4%;">
+        <img src="xingchenjifen.png"   alt="星辰积分"     class="xingchen-item zoomable" data-zoom-group="xingchen" loading="lazy" style="--w:240px;--r:8deg;left:calc(78% + 60px);top:calc(-23% - 15px);">
+        <img src="xingchentuandui.png" alt="星辰团队"     class="xingchen-item zoomable" data-zoom-group="xingchen" loading="lazy" style="--w:280px;--r:-6deg;--s:1.15;left:80%;bottom:-40%;">
+      </div>
     </div>
   </section>
 
   <!-- ========== 暑假概述 横幅 ========== -->
   <section id="summer" class="section-transparent summer-banner">
-    <h2 class="summer-headline reveal" aria-label="我在暑假忙里偷闲干了什么"><span class="summer-char" style="--i:0" aria-hidden="true">我</span><span class="summer-char" style="--i:1" aria-hidden="true">在</span><span class="summer-char" style="--i:2" aria-hidden="true">暑</span><span class="summer-char" style="--i:3" aria-hidden="true">假</span><span class="summer-char" style="--i:4" aria-hidden="true">忙</span><span class="summer-char" style="--i:5" aria-hidden="true">里</span><span class="summer-char" style="--i:6" aria-hidden="true">偷</span><span class="summer-char" style="--i:7" aria-hidden="true">闲</span><span class="summer-char" style="--i:8" aria-hidden="true">干</span><span class="summer-char" style="--i:9" aria-hidden="true">了</span><span class="summer-char" style="--i:10" aria-hidden="true">什</span><span class="summer-char" style="--i:11" aria-hidden="true">么</span></h2>
+    <h2 class="summer-headline reveal" aria-label="我在暑假忙里偷闲干了什么"><span class="summer-char" style="--i:0" aria-hidden="true">我</span><span class="summer-char" style="--i:1" aria-hidden="true">在</span><span class="summer-char" style="--i:2" aria-hidden="true">暑</span><span class="summer-char" style="--i:3" aria-hidden="true">假</span><br class="m-br"><span class="summer-char" style="--i:4" aria-hidden="true">忙</span><span class="summer-char" style="--i:5" aria-hidden="true">里</span><span class="summer-char" style="--i:6" aria-hidden="true">偷</span><span class="summer-char" style="--i:7" aria-hidden="true">闲</span><br class="m-br"><span class="summer-char" style="--i:8" aria-hidden="true">干</span><span class="summer-char" style="--i:9" aria-hidden="true">了</span><span class="summer-char" style="--i:10" aria-hidden="true">什</span><span class="summer-char" style="--i:11" aria-hidden="true">么</span></h2>
   </section>
 
   <!-- ========== 证书 ========== -->
@@ -2308,28 +2940,40 @@
           </div>
         </div>
 
-        <!-- 手机端：三张竖版截图并排居中 -->
+        <!-- 手机端：四张竖版截图，沿用 PC 端同一套环形切换（拖拽转动 / 点两侧切换） -->
         <div class="dida-group">
           <p class="dida-group-head">手机端</p>
-          <div class="dida-phones">
-            <figure class="dida-tile dida-phone">
-              <div class="dida-frame">
-                <img class="zoomable" src="dida-app.png" alt="dida 手机端主界面" data-zoom-group="dida" loading="lazy">
-              </div>
-              <figcaption class="dida-name">主界面</figcaption>
-            </figure>
-            <figure class="dida-tile dida-phone">
-              <div class="dida-frame">
-                <img class="zoomable" src="dida-sync.png" alt="dida 手机端同步完成" data-zoom-group="dida" loading="lazy">
-              </div>
-              <figcaption class="dida-name">同步完成</figcaption>
-            </figure>
-            <figure class="dida-tile dida-phone">
-              <div class="dida-frame">
-                <img class="zoomable" src="dida-connect.png" alt="dida 手机端连接与设置" data-zoom-group="dida" loading="lazy">
-              </div>
-              <figcaption class="dida-name">连接设置</figcaption>
-            </figure>
+          <div class="dida-ring-stage dida-ring-stage--phone">
+            <div class="dida-ring">
+              <figure class="dida-tile dida-ring-item">
+                <div class="dida-frame">
+                  <img class="zoomable" src="dida-phone-week.jpg" alt="dida 手机端课表（第 13 周，周一到周日）" data-zoom-group="dida-phone" loading="lazy">
+                  <span class="dida-veil" aria-hidden="true"></span>
+                </div>
+                <figcaption class="dida-name">课表</figcaption>
+              </figure>
+              <figure class="dida-tile dida-ring-item">
+                <div class="dida-frame">
+                  <img class="zoomable" src="dida-phone-activity.jpg" alt="dida 手机端活动报名列表（共 21 条，含线下标签与学分）" data-zoom-group="dida-phone" loading="lazy">
+                  <span class="dida-veil" aria-hidden="true"></span>
+                </div>
+                <figcaption class="dida-name">活动报名</figcaption>
+              </figure>
+              <figure class="dida-tile dida-ring-item">
+                <div class="dida-frame">
+                  <img class="zoomable" src="dida-phone-score.jpg" alt="dida 手机端第二课堂积分总览（总分 9.0，完成 85%）" data-zoom-group="dida-phone" loading="lazy">
+                  <span class="dida-veil" aria-hidden="true"></span>
+                </div>
+                <figcaption class="dida-name">第二课堂</figcaption>
+              </figure>
+              <figure class="dida-tile dida-ring-item">
+                <div class="dida-frame">
+                  <img class="zoomable" src="dida-phone-settings.jpg" alt="dida 手机端连接与设置（服务器地址 huangyiwei.online/dida，权限与日历同步）" data-zoom-group="dida-phone" loading="lazy">
+                  <span class="dida-veil" aria-hidden="true"></span>
+                </div>
+                <figcaption class="dida-name">连接设置</figcaption>
+              </figure>
+            </div>
           </div>
         </div>
       </div>
@@ -2837,7 +3481,8 @@
       return groupDiv;
     }
 
-    // 按容器宽度算格宽，并把整份证书复制若干遍，拼出没有尽头的循环
+    // 按容器宽度算格宽，并把整份证书复制若干遍，拼出没有尽头的循环。
+    // 横竖屏共用这一套：竖屏只是 --per 变成 2（见样式表），跑马灯照常自动滑动。
     function layoutFilm(f) {
       const w = f.el.clientWidth;
       if (!w) return;
@@ -2904,6 +3549,7 @@
     // 按住左右拖拽（松手继续自动滑）；鼠标悬浮不暂停
     function bindFilm(f) {
       const el = f.el;
+
       function endDrag() {
         // setPointerCapture 会把 click 事件改派给 .film 本身，图片上的 click 收不到，
         // 所以放大改由 pointerup 触发：按下到松开没怎么移动就算一次点击。
@@ -3675,158 +4321,383 @@
       });
     })();
   </script>
-  <!-- dida PC 端：环形轮播（拖拽大幅转动，点图片切到下一张） -->
+  <!-- dida：PC 端 6 张横版用伪 3D 环形；手机端 4 张竖版用真 3D 四棱柱
+       两者共用拖拽/点击逻辑，但渲染方式不同：前者逐帧算 2D 位移，后者只转柱体。
+       手机端点正面那张还能放大看细节 -->
   <script>
     (function () {
-      const stage = document.querySelector(".dida-ring-stage");
-      if (!stage) return;
-      const ring = stage.querySelector(".dida-ring");
-      const items = Array.prototype.slice.call(ring.querySelectorAll(".dida-ring-item"));
-      if (!items.length) return;
+      const stages = Array.prototype.slice.call(document.querySelectorAll(".dida-ring-stage"));
+      if (!stages.length) return;
 
-      const STEP = 360 / items.length;
-      let rot = 0;
-      let rafId = 0;
-      let animFrom = 0;
-      let animTo = 0;
-      let animStart = 0;
-      const ANIM_MS = 0;   // 0 = 不做过渡，点一下就立刻换到下一张
-      let dragging = false;
-      let moved = false;
-      let startX = 0;
-      let startRot = 0;
+      stages.forEach(function (stage) {
+        const ring = stage.querySelector(".dida-ring");
+        if (!ring) return;
+        const items = Array.prototype.slice.call(ring.querySelectorAll(".dida-ring-item"));
+        if (!items.length) return;
 
-      // 圆环几何：半径 0.58 倍图宽（图放大后横向偏移收一点，两侧的图才不会被轨道边缘裁掉），
-      // 视角距 P 用来把纵深压成缩放比例（伪 3D，不依赖 preserve-3d 的自动排序）
-      function ringMetrics() {
-        const frame = items[0].querySelector(".dida-frame");
-        const w = parseFloat(window.getComputedStyle(frame || items[0]).width) || 0;
-        return { w: w, R: w * (w < 420 ? 0.80 : 0.86), P: w * 2.55 };   // 手机窄屏半径大一点，两侧的卡才能露出可点的边
-      }
+        const STEP = 360 / items.length;
+        const isPhone = stage.classList.contains("dida-ring-stage--phone");
+        // 棱柱必须看得到翻转过程，所以手机端给过渡；PC 端保持瞬切
+        const ANIM_MS = isPhone ? 560 : 0;
+        const dimCap = isPhone ? 0.5 : 0.68;   // 竖版图面积小，侧卡压得轻一点，仍看得出是哪一屏
+        let rot = 0;
+        let rafId = 0;
+        let animFrom = 0;
+        let animTo = 0;
+        let animStart = 0;
+        let dragging = false;
+        let moved = false;
+        let startX = 0;
+        let startRot = 0;
 
-      function render() {
-        const m = ringMetrics();
-        const R = m.R;
-        const P = m.P;
-        items.forEach(function (item, i) {
-          // 该项与正前方的夹角，归一到 (-180, 180]
-          const diff = (((i * STEP + rot + 180) % 360) + 360) % 360 - 180;
-          const abs = Math.abs(diff);
-          // 沿圆环的横坐标 / 纵深：θ=0 时正好在最前面（纵深 0、缩放 1）
-          const rad = (i * STEP + rot) * Math.PI / 180;
-          const z = (Math.cos(rad) - 1) * R;           // 0 ~ -2R，越靠后越小
-          const k = P / (P - z);                       // 透视换算出的缩放（0.69 ~ 1）
-          // 横向铺开用指数 < 1 的曲线：θ 一离开正面就迅速拉开到两侧，
-          // 两张卡换位途中互相盖住的面积因此只剩原来的一半左右
-          const s = Math.sin(rad);
-          const spread = (s < 0 ? -1 : 1) * Math.pow(Math.abs(s), 1.15);
-          const x = spread * R * k;                    // 越靠后越向中间收
-          const y = -(1 - Math.cos(rad)) * R * 0.07 * k;   // 越靠后越往上抬一点点，形成一点螺旋层次
-          // 两侧的卡再额外收一点尺寸：往后退得越多越小，正卡和旁边那张只盖住一小块，
-          // 视觉上像一圈往里退的螺旋，而不是三张图挤在一起
-          const kSide = k * (1 - 0.25 * Math.min(1, abs / STEP));
-          // 侧向倾斜做个封顶：拖到很大的角度时也不会把图折成奇怪的书页状
-          const tilt = diff * 0.55 > 38 ? 38 : (diff * 0.55 < -38 ? -38 : diff * 0.55);
-          item.style.transform = "translate(" + x.toFixed(1) + "px, " + y.toFixed(1) + "px) perspective(" + P.toFixed(0) + "px) scale(" + kSide.toFixed(3) + ") rotateY(" + tilt.toFixed(1) + "deg)";
-          item.style.zIndex = String(Math.round(1000 + z));   // 手动分层：正面永远在两侧的卡上面
-          item.style.setProperty("--dim", Math.min(0.68, abs / 105 * 0.68).toFixed(3));
-          // 严格只留正面 + 左右各一张：一超过一格（60°）就淡出，
-          // 再往后就整张藏掉，免得拖到中间状态时边上冒出被裁掉一半的细条
-          const fade = abs <= STEP ? 1 : Math.max(0, (STEP * 1.3 - abs) / (STEP * 0.3));
-          item.style.opacity = fade.toFixed(3);
-          const hidden = abs > STEP * 1.3;
-          if (hidden) item.style.visibility = "hidden"; else item.style.visibility = "visible";
-          item.style.pointerEvents = (hidden || fade < 0.15) ? "none" : "auto";
-          item.classList.toggle("is-front", abs < STEP / 2 - 0.01);
-        });
-      }
+        // 竖屏也走同一套 3D 环（与 PC 完全一致），只由 CSS 调整卡宽。
+        // 这里不再有「轨道模式」分支，横竖屏共用一条渲染路径。
 
-      // 逐帧把 rot 推到目标角度：位置、缩放、朝向、层级一起跟着角度连续变，
-      // 所以卡片互换位置的整个过程里谁压谁始终是对的，不会中途“闪”一下
-      function easeOutCubic(t) {
-        return 1 - Math.pow(1 - t, 4);   // 起步即冲、末尾快速收住，0.12s 内就位
-      }
-
-      function animateTo(target) {
-        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-        if (ANIM_MS <= 0 || Math.abs(target - rot) < 0.01) { rot = target; render(); return; }
-        animFrom = rot;
-        animTo = target;
-        animStart = 0;
-        const step = function (now) {
-          if (!animStart) animStart = now;
-          const p = Math.min(1, (now - animStart) / ANIM_MS);
-          rot = animFrom + (animTo - animFrom) * easeOutCubic(p);
-          render();
-          if (p < 1) {
-            rafId = requestAnimationFrame(step);
-          } else {
-            rafId = 0;
-            rot = animTo;
-            render();
+        // 几何：P 是视点距，R 是柱体外接圆半径。
+        // 半径越大侧卡拉得越开；窄屏按「正面卡 + 侧卡外沿」能放下的宽度反推上限。
+        function ringMetrics() {
+          const frame = items[0].querySelector(".dida-frame");
+          const w = parseFloat(window.getComputedStyle(frame || items[0]).width) || 0;
+          const P = w * 2.55;
+          if (isPhone) {
+            const limit = Math.min(stage.clientWidth, window.innerWidth) / 2 - 8;
+            const maxR = limit - (w / 2) * P / (P + Math.max(limit, 1));
+            return { w: w, R: Math.max(w * 0.35, Math.min(w * 0.85, maxR)), P: P };
           }
-        };
-        rafId = requestAnimationFrame(step);
-      }
+          return { w: w, R: w * (w < 420 ? 0.80 : 0.86), P: P };
+        }
 
-      function onMove(e) {
-        if (!dragging) return;
-        const dx = e.clientX - startX;
-        if (Math.abs(dx) > 6) moved = true;
-        rot = startRot + dx * 0.34;      // 拖动阻尼：滑 300px 大约转 100°，可以甩动大幅转
-        render();
-      }
+        function render() {
+          const m = ringMetrics();
+          const R = m.R;
+          const P = m.P;
 
-      function onUp() {
-        if (!dragging) return;
-        dragging = false;
-        ring.classList.remove("dragging");
-        stage.classList.remove("dragging");
-        window.removeEventListener("pointermove", onMove);
-        window.removeEventListener("pointerup", onUp);
-        window.removeEventListener("pointercancel", onUp);
-        animateTo(Math.round(rot / STEP) * STEP);   // 松手吸附到最近一格（同样逐帧回位）
-        setTimeout(function () { moved = false; }, 0);
-      }
+          if (isPhone) {
+            // 正四棱柱的侧棱布局：每张卡沿圆周 90° 等分定位，θ=0 时落在 z=0 保持原大。
+            // 卡片本身不转（永远正对镜头），只由 3D 透视按 z 缩放——
+            // 切换就是绕柱轴滑入滑出，没有翻面、镜像和层级交换的问题。
+            // 不写 opacity / zIndex：opacity<1 会把 3D 元素压平，层级交给 preserve-3d。
+            items.forEach(function (item, i) {
+              const theta = (i * STEP + rot) * Math.PI / 180;
+              const x = R * Math.sin(theta);
+              const z = (Math.cos(theta) - 1) * R;
+              item.style.transform = "translate3d(" + x.toFixed(1) + "px, 0px, " + z.toFixed(1) + "px)";
+              item.style.zIndex = "";
+              item.style.opacity = "";
+              item.style.visibility = "";
+              const diff = (((i * STEP + rot + 180) % 360) + 360) % 360 - 180;
+              const abs = Math.abs(diff);
+              item.style.setProperty("--dim", Math.min(dimCap, abs / 105 * dimCap).toFixed(3));
+              item.classList.toggle("is-front", abs < STEP / 2 - 0.01);
+              // 正面 + 左右两侧（|diff|≤90°）都可点，点侧卡即转到正面；
+              // 背面那张（|diff|≈180°）藏在最后，禁用点击避免穿透误触
+              item.style.pointerEvents = abs < STEP * 1.5 ? "auto" : "none";
+            });
+            return;
+          }
 
-      stage.addEventListener("pointerdown", function (e) {
-        if (e.button !== undefined && e.button !== 0) return;
-        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }   // 转的中途按下去就接住，跟手拖
-        dragging = true;
-        moved = false;
-        startX = e.clientX;
-        startRot = rot;
-        ring.classList.add("dragging");
-        stage.classList.add("dragging");
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", onUp);
-      });
+          items.forEach(function (item, i) {
+            // 该项与正前方的夹角，归一到 (-180, 180]
+            const diff = (((i * STEP + rot + 180) % 360) + 360) % 360 - 180;
+            const abs = Math.abs(diff);
+            // 沿圆环的横坐标 / 纵深：θ=0 时正好在最前面（纵深 0、缩放 1）
+            const rad = (i * STEP + rot) * Math.PI / 180;
+            const z = (Math.cos(rad) - 1) * R;           // 0 ~ -2R，越靠后越小
+            const k = P / (P - z);                       // 透视换算出的缩放
+            // 横向铺开用指数 < 1 的曲线：θ 一离开正面就迅速拉开到两侧，
+            // 两张卡换位途中互相盖住的面积因此只剩原来的一半左右
+            const s = Math.sin(rad);
+            const spread = (s < 0 ? -1 : 1) * Math.pow(Math.abs(s), 1.15);
+            const x = spread * R * k;                    // 越靠后越向中间收
+            const y = -(1 - Math.cos(rad)) * R * 0.07 * k;   // 越靠后越往上抬一点点，形成一点螺旋层次
+            // 两侧的卡再额外收一点尺寸：往后退得越多越小，正卡和旁边那张只盖住一小块
+            const kSide = k * (1 - 0.25 * Math.min(1, abs / STEP));
+            // 侧向倾斜做个封顶：拖到很大的角度时也不会把图折成奇怪的书页状
+            const tilt = diff * 0.55 > 38 ? 38 : (diff * 0.55 < -38 ? -38 : diff * 0.55);
+            item.style.transform = "translate(" + x.toFixed(1) + "px, " + y.toFixed(1) + "px) perspective(" + P.toFixed(0) + "px) scale(" + kSide.toFixed(3) + ") rotateY(" + tilt.toFixed(1) + "deg)";
+            item.style.zIndex = String(Math.round(1000 + z));   // 手动分层：正面永远在两侧的卡上面
+            item.style.setProperty("--dim", Math.min(dimCap, abs / 105 * dimCap).toFixed(3));
+            // 严格只留正面 + 左右各一张：一超过一格就淡出，再往后整张藏掉，
+            // 免得拖到中间状态时边上冒出被裁掉一半的细条
+            const fade = abs <= STEP ? 1 : Math.max(0, (STEP * 1.3 - abs) / (STEP * 0.3));
+            item.style.opacity = fade.toFixed(3);
+            const hidden = abs > STEP * 1.3;
+            if (hidden) item.style.visibility = "hidden"; else item.style.visibility = "visible";
+            item.style.pointerEvents = (hidden || fade < 0.15) ? "none" : "auto";
+            item.classList.toggle("is-front", abs < STEP / 2 - 0.01);
+          });
+        }
 
-      // 点图片切换：只有点「不是当前正展示」的那几张（左右两侧的图）才切换，把那一张转到正面；
-      // 点当前正展示的这张本身不响应。
-      stage.addEventListener("click", function (e) {
-        if (moved) {
+        // 逐帧把 rot 推到目标角度：位置、缩放、朝向、层级一起跟着角度连续变，
+        // 所以卡片互换位置的整个过程里谁压谁始终是对的，不会中途“闪”一下
+        function easeOutCubic(t) {
+          return 1 - Math.pow(1 - t, 4);   // 起步即冲、末尾快速收住
+        }
+        function easeInOutCubic(t) {
+          return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        function animateTo(target) {
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+          if (ANIM_MS <= 0 || Math.abs(target - rot) < 0.01) { rot = target; render(); return; }
+          animFrom = rot;
+          animTo = target;
+          animStart = 0;
+          const step = function (now) {
+            if (!animStart) animStart = now;
+            const p = Math.min(1, (now - animStart) / ANIM_MS);
+            rot = animFrom + (animTo - animFrom) * (isPhone ? easeInOutCubic(p) : easeOutCubic(p));
+            render();
+            if (p < 1) {
+              rafId = requestAnimationFrame(step);
+            } else {
+              rafId = 0;
+              rot = animTo;
+              render();
+            }
+          };
+          rafId = requestAnimationFrame(step);
+        }
+
+        function onMove(e) {
+          if (!dragging) return;
+          const dx = e.clientX - startX;
+          if (Math.abs(dx) > 6) moved = true;
+          rot = startRot + dx * 0.34;      // 拖动阻尼：滑 300px 大约转 100°，可以甩动大幅转
+          render();
+        }
+
+        function onUp() {
+          if (!dragging) return;
+          dragging = false;
+          ring.classList.remove("dragging");
+          stage.classList.remove("dragging");
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          window.removeEventListener("pointercancel", onUp);
+          animateTo(Math.round(rot / STEP) * STEP);   // 松手吸附到最近一格
+          setTimeout(function () { moved = false; }, 0);
+        }
+
+        stage.addEventListener("pointerdown", function (e) {
+          if (e.button !== undefined && e.button !== 0) return;
+          if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }   // 转的中途按下去就接住，跟手拖
+          dragging = true;
           moved = false;
+          startX = e.clientX;
+          startRot = rot;
+          ring.classList.add("dragging");
+          stage.classList.add("dragging");
+          window.addEventListener("pointermove", onMove);
+          window.addEventListener("pointerup", onUp);
+          window.addEventListener("pointercancel", onUp);
+        });
+
+        // 点图片切换：点两侧的图 → 把它转到正面；点当前正展示的那张 →
+        // 不在捕获阶段拦截，让通用 .zoomable 打开大图（PC 端这些图没挂 zoomable，等于不响应）
+        stage.addEventListener("click", function (e) {
+          if (moved) {
+            moved = false;
+            e.stopPropagation();
+            e.preventDefault();
+            return;
+          }
+          const fig = e.target.closest(".dida-ring-item");
+          if (!fig) return;
+          const i = items.indexOf(fig);
+          if (i < 0) return;
+          const diff = (((i * STEP + rot + 180) % 360) + 360) % 360 - 180;
+          if (Math.abs(diff) < STEP / 2 - 0.01) return;
           e.stopPropagation();
           e.preventDefault();
+          animateTo(rot - diff);
+        }, true);
+
+        // 视口变化时重算半径（图宽由 CSS 的 clamp / vw 决定）
+        window.addEventListener("resize", function () { render(); });
+
+        render();
+      });
+    })();
+  </script>
+  <!-- ========== 移动端补充：导航当前栏目指示 + 文档 iframe 自适应高度 ========== -->
+  <script>
+    // ========== 导航：标出当前所在栏目 ==========
+    // 竖屏下 6 个胶囊挤在一行，没有指示就不知道读到哪了。
+    // 判定方式：以导航下沿为探针线，最后一个顶边越过探针线的栏目即为当前栏目。
+    (function () {
+      const links = Array.prototype.slice.call(document.querySelectorAll('nav a[href^="#"]'));
+      if (!links.length) return;
+
+      const targets = links.map(function (a) { return document.querySelector(a.getAttribute("href")); });
+      const nav = document.querySelector("nav");
+      const musicBox = document.querySelector(".music-control");
+      let ticking = false;
+      let lastIdx = -1;
+      let idleTimer = null;
+
+      // 滚动期间收起右下角悬浮播放器，停手后再淡入
+      function quietMusic() {
+        if (!musicBox || window.innerWidth > 768) return;
+        musicBox.classList.add("is-quiet");
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function () { musicBox.classList.remove("is-quiet"); }, 700);
+      }
+
+      function update() {
+        ticking = false;
+        const probe = (nav ? nav.offsetHeight : 56) + 24;
+        let idx = 0;
+        targets.forEach(function (t, i) {
+          if (t && t.getBoundingClientRect().top <= probe) idx = i;
+        });
+
+        links.forEach(function (a, i) {
+          if (i === idx) a.setAttribute("aria-current", "true");
+          else a.removeAttribute("aria-current");
+        });
+
+        // 竖屏：把当前胶囊滚到轨道中间（只在确实偏出去时滚，避免和用户抢）
+        if (idx !== lastIdx && window.innerWidth <= 768) {
+          const a = links[idx];
+          const ul = a && a.parentNode && a.parentNode.parentNode;
+          if (ul && ul.scrollWidth > ul.clientWidth + 1) {
+            const box = ul.getBoundingClientRect();
+            const chip = a.getBoundingClientRect();
+            const delta = (chip.left - box.left) - (ul.clientWidth - chip.width) / 2;
+            if (Math.abs(delta) > 8) ul.scrollTo({ left: ul.scrollLeft + delta, behavior: "smooth" });
+          }
+        }
+        lastIdx = idx;
+      }
+
+      function onscroll() {
+        quietMusic();
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+
+      window.addEventListener("scroll", onscroll, { passive: true });
+      window.addEventListener("resize", onscroll);
+      update();
+    })();
+
+    // ========== 影视文稿 iframe：竖屏折叠 + 按文档真实高度展开 ==========
+    // 460px 高的 iframe 在手机上等于「页中页」，手指滑进卡片就滑不动整页了。
+    // 而且三篇稿子全量展开会给页面多加约 5000px，所以竖屏默认折叠到 320px，
+    // 由读者点「展开全文」再放到底；同源文档可直接量高度，取不到时保留 CSS 兜底。
+    (function () {
+      const docs = Array.prototype.slice.call(document.querySelectorAll(".film-doc"));
+      if (!docs.length) return;
+      const mq = window.matchMedia("(max-width: 768px)");
+      const COLLAPSED_H = 320;
+      const items = [];
+
+      docs.forEach(function (doc) {
+        const frame = doc.querySelector(".film-doc-frame");
+        if (!frame) return;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "film-doc-toggle";
+        btn.textContent = "展开全文";
+        btn.setAttribute("aria-expanded", "false");
+        btn.hidden = true;
+        doc.appendChild(btn);
+
+        const item = { doc: doc, frame: frame, btn: btn, expanded: false, fullH: 0 };
+        items.push(item);
+
+        btn.addEventListener("click", function () {
+          item.expanded = !item.expanded;
+          refresh(item);
+        });
+      });
+
+      function measure(item) {
+        try {
+          const d = item.frame.contentDocument;
+          if (!d || !d.documentElement) return 0;
+          return Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0);
+        } catch (err) {
+          return 0;   /* 跨域：保持 CSS 兜底高度，不做折叠 */
+        }
+      }
+
+      // 安卓浏览器会在 iframe 完成布局后自己做一次「滚动锚定」，把内部文档滚到
+      // 中间去，折叠态就从段落中间开始显示（试过 scrollTo 归零，会被它随后覆盖）。
+      // iframe 高度已经等于全文高度，内部本来不该滚动，于是直接锁掉内部滚动能力：
+      // 既彻底断掉锚定，也不会出现「页中页」的滚动条。
+      const LOCK_ID = "m-frame-lock";
+
+      function lockInner(item) {
+        // 桌面端 iframe 只有 460px，本来就要靠内部滚动看全文，绝不能锁
+        if (!mq.matches) { unlockInner(item); return; }
+        try {
+          const d = item.frame.contentDocument;
+          if (!d) return;
+          if (!d.getElementById(LOCK_ID)) {
+            const st = d.createElement("style");
+            st.id = LOCK_ID;
+            st.textContent = "html,body{overflow:hidden !important;height:auto !important;}";
+            (d.head || d.documentElement).appendChild(st);
+          }
+          const w = item.frame.contentWindow;
+          if (w) w.scrollTo(0, 0);
+        } catch (err) { /* 跨域或文档未就绪：忽略 */ }
+      }
+
+      function unlockInner(item) {
+        try {
+          const d = item.frame.contentDocument;
+          if (!d) return;
+          const st = d.getElementById(LOCK_ID);
+          if (st && st.parentNode) st.parentNode.removeChild(st);
+          const w = item.frame.contentWindow;
+          if (w) w.scrollTo(0, 0);
+        } catch (err) { /* 忽略 */ }
+      }
+
+      function apply(item) {
+        if (!mq.matches) {
+          item.doc.classList.remove("is-collapsed");
+          item.btn.hidden = true;
+          item.frame.style.height = "";
+          unlockInner(item);
           return;
         }
-        const fig = e.target.closest(".dida-ring-item");
-        if (!fig) return;
-        e.stopPropagation();
-        e.preventDefault();
-        const i = items.indexOf(fig);
-        if (i < 0) return;
-        const diff = (((i * STEP + rot + 180) % 360) + 360) % 360 - 180;
-        if (Math.abs(diff) < STEP / 2 - 0.01) return;   // 点的是当前正展示的那张 → 不做任何事
-        animateTo(rot - diff);                          // 点的是旁边那张 → 平滑地把它转到正面
-      }, true);
+        lockInner(item);
+        const full = item.fullH;
+        if (full > COLLAPSED_H + 40) {
+          item.btn.hidden = false;
+          item.btn.textContent = item.expanded ? "收起" : "展开全文";
+          item.btn.setAttribute("aria-expanded", item.expanded ? "true" : "false");
+          item.doc.classList.toggle("is-collapsed", !item.expanded);
+          item.frame.style.height = (item.expanded ? Math.min(full + 2, 8000) : COLLAPSED_H) + "px";
+        } else {
+          item.btn.hidden = true;
+          item.doc.classList.remove("is-collapsed");
+          item.frame.style.height = full > 80 ? full + 2 + "px" : "";
+        }
+      }
 
-      // 视口变化时重算半径（图宽由 CSS 的 clamp/vw 决定）
-      window.addEventListener("resize", function () { render(); });
+      function refresh(item) {
+        const h = measure(item);
+        if (h > 80) item.fullH = h;
+        apply(item);
+        // 文档载入 / 字体回流后浏览器还会再锚定一次，补两刀把内部滚动压回 0
+        lockInner(item);
+        setTimeout(function () { lockInner(item); }, 300);
+      }
 
-      render();
+      items.forEach(function (item) {
+        item.frame.addEventListener("load", function () { refresh(item); });
+        refresh(item);
+      });
+
+      if (mq.addEventListener) mq.addEventListener("change", function () { items.forEach(refresh); });
+      else if (mq.addListener) mq.addListener(function () { items.forEach(refresh); });
     })();
   </script>
 </body>
