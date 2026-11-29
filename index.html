@@ -1061,9 +1061,10 @@
       align-items: center;
       gap: clamp(14px, 1.6vw, 26px);
     }
-    /* 获奖证书整块与上面「9 月 30 号」那行拉开距离，让它成为独立的一段 */
+    /* 获奖证书整块与上面「9 月 30 号」那行拉开距离，让它成为独立的一段。
+       原 48px → 96px（上一轮）→ 144px（本轮，为 96 的 1.5 倍） */
     .contest-layout + .contest-layout-award {
-      margin-top: 96px;
+      margin-top: 144px;
     }
     /* 两侧证书列：显式宽度（不再靠 flex 抢剩余空间）。
        上一版实测 1440px→480、1920px→514，这里统一收到其 0.91 倍：
@@ -3515,8 +3516,13 @@
           cell.dataset.file = cert.file;
 
           const img = document.createElement("img");
-          // alt 优先取 cert.alt（「其他证书」有专门的读屏文案），没有则回落到标签文字
-          img.src = cert.file; img.alt = cert.alt || cert.name; img.loading = "lazy";
+          // alt 优先取 cert.alt（「其他证书」有专门的读屏文案），没有则回落到标签文字。
+          // decoding="async" 是关键：胶片是持续位移的跑马灯，单元格会陆续滑进视口。
+          // 默认的同步解码会在滚动途中把大 PNG 直接解在主线程上，实测一次能卡 160–800ms，
+          // 表现就是「滚轮一滑胶带就死住」。异步解码把这一步挪出主线程，卡顿消失。
+          // 仍保留 loading="lazy"：证书原图合计 30MB+，提前全量下载对手机端代价太大。
+          img.src = cert.file; img.alt = cert.alt || cert.name;
+          img.loading = "lazy"; img.decoding = "async";
 
           const nameP = document.createElement("p");
           nameP.className = "cert-name"; nameP.textContent = cert.name;
@@ -3535,29 +3541,14 @@
       return ((x % f.copyW) + f.copyW) % f.copyW - f.copyW;
     }
 
-    // 边缘虚化：遮住过半才开始虚化，全遮住 FILM_EDGE_BLUR_MAX px，露出过半为 0，中间线性
-    // 强度演变：6px（初版）→ 2.4px（削弱 60%）→ 1.44px（以 2.4 为基准再削弱 40%）
-    //           → 1.584px（以 1.44 为基准加强 10%）。
-    // 调强度只需改这一个系数。
-    const FILM_EDGE_BLUR_MAX = 1.584;
-    function blurEdges(f) {
-      const pitch = f.cellW + f.gap;
-      for (let i = 0; i < f.cells.length; i++) {
-        const cell = f.cells[i];
-        const left = f.x + i * pitch;
-        const right = left + f.cellW;
-        let hidden;
-        if (right <= 0 || left >= f.w) hidden = 1;
-        else if (left < 0) hidden = -left / f.cellW;
-        else if (right > f.w) hidden = (right - f.w) / f.cellW;
-        else hidden = 0;
-        const b = hidden > 0.5 ? FILM_EDGE_BLUR_MAX * (hidden - 0.5) / 0.5 : 0;
-        if (Math.abs(b - (cell._blur || 0)) > 0.08) {
-          cell._blur = b;
-          cell.style.filter = b ? "blur(" + b.toFixed(2) + "px)" : "";
-        }
-      }
-    }
+    // 边缘虚化已移除。
+    // 原实现每帧给边缘格子写 filter: blur()（上限 1.584px，只作用于已遮住过半的格子），
+    // 但「带 filter 的格子 + 该格子里的图片正好在这一帧首次解码」会让浏览器在合成线程上
+    // 同步重做一次栅格化，实测单帧卡顿 160–800ms，正是「滚轮一滑胶带就死住」的来源。
+    // 顶点值仅 1.58px、且只出现在已被裁掉一半以上的边缘格上，肉眼几乎不可分辨，
+    // 因此按「去掉虚化」处理，换取跑马灯在滚动时完全不受影响。
+    // 若以后还想要柔边，建议改用 .film 上的静态 mask 渐隐（一次绘制、不随帧变化），
+    // 不要再走逐帧 filter 这条路径。
 
     // 按住左右拖拽（松手继续自动滑）；鼠标悬浮不暂停
     function bindFilm(f) {
@@ -3583,6 +3574,9 @@
       });
       el.addEventListener("pointermove", function(e) {
         if (!f.dragging) return;
+        // 按键已经松开却没收到 pointerup（例如指针在窗口外释放、切标签页），
+        // 这里补一次收尾，否则 f.dragging 会一直为 true，胶带从此不再自动滑动。
+        if (e.buttons === 0) { endDrag(); return; }
         const dx = e.clientX - f.px;
         f.px = e.clientX;
         f.moved += Math.abs(dx);
@@ -3590,6 +3584,10 @@
       });
       el.addEventListener("pointerup", endDrag);
       el.addEventListener("pointercancel", endDrag);
+      // 兜底：指针在元素外释放、或窗口失焦时同样收尾（endDrag 自带幂等判断）
+      window.addEventListener("pointerup", endDrag);
+      window.addEventListener("pointercancel", endDrag);
+      window.addEventListener("blur", endDrag);
     }
 
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -3604,10 +3602,9 @@
         if (!reduceMotion && f.visible && !f.dragging) {
           f.x = wrapX(f, f.x + f.speed * dt);
         }
-        if (f.x === f.lastX) return;   // 暂停时不写样式、不重算虚化
+        if (f.x === f.lastX) return;   // 暂停时不写样式
         f.lastX = f.x;
         f.track.style.transform = "translateX(" + f.x.toFixed(2) + "px)";
-        blurEdges(f);
       });
       requestAnimationFrame(filmTick);
     }
