@@ -883,12 +883,16 @@
       width: 100%;
       margin: 0 auto;
     }
+    /* 成绩图放大到 683px 后，仅加宽该行容器以维持文字列原宽度（431px），避免日期折行 */
+    .contest-layout:not(.contest-layout-award) {
+      max-width: 1162px;
+    }
     /* 竞赛成绩行（左文右图）；若存在多行，行间距 48px */
     .contest-layout + .contest-layout {
       margin-top: 48px;
     }
     .contest-image {
-      flex: 0 0 540px;   /* 600→540：右侧文本列从 452px 扩到 512px，避免长句换行 */
+      flex: 0 0 683px;   /* 621×1.1：在现有 621px 基础上放大 1.1 倍，文字字号保持不变 */
     }
     .contest-image img {
       display: block;
@@ -985,22 +989,19 @@
     }
     .analysis-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 26px;
-      align-items: start;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 48px;
     }
     .analysis-item {
       margin: 0;
       min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 36px;
     }
-    .analysis-item-wide {
-      grid-column: 1 / -1;
-      justify-self: center;
-      width: 100%;
-      /* 主图不再撑满 1100px，且宽度同时受视口高度约束（86vh ≈ 图高的 1.4 倍，即图本身高度约 61vh；视口足够高时上限 740px）：
-         这样不管窗口多矮，「主图 + 它的图注」都能落在同一屏里。 */
-      max-width: min(740px, 82vh);
-    }
+    .analysis-item:nth-child(even) { flex-direction: row-reverse; }
+    .analysis-item .analysis-media { flex: 1 1 64%; min-width: 0; }
+    .analysis-item-wide { width: 100%; }
     .analysis-media {
       border-radius: 14px;
       overflow: hidden;
@@ -1028,9 +1029,11 @@
     }
     .analysis-cap {
       display: flex;
+      flex: 1 1 36%;
+      min-width: 0;
       gap: 10px;
       align-items: baseline;
-      margin-top: 16px;
+      margin-top: 0;
       font-size: 15px;
       line-height: 1.62;
       color: var(--text-gray);
@@ -1047,7 +1050,11 @@
     }
     @media (max-width: 820px) {
       .contest-analysis { margin-bottom: 44px; }
-      .analysis-grid { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+      .analysis-grid { gap: 28px; }
+      .analysis-item,
+      .analysis-item:nth-child(even) { flex-direction: column; align-items: stretch; gap: 14px; }
+      .analysis-item .analysis-media,
+      .analysis-cap { flex: none; width: 100%; }
       .analysis-lead { font-size: 17px; margin-bottom: 24px; }
       .analysis-cap { font-size: 14px; }
       .analysis-media-fit { aspect-ratio: auto; }
@@ -1142,6 +1149,95 @@
       .contest-text-center .contest-line-2 { font-size: 17px; }
     }
 
+    /* ========== 竞赛分部分标题 · STAR HUNTER 展示 ========== */
+    .contest-part-head {
+      max-width: 1100px;
+      margin: 0 auto 56px;
+      text-align: center;
+    }
+    .contest-part-head-after { margin-top: 120px; }
+    .contest-part-title {
+      margin: 0;
+      font-size: clamp(38px, 5vw, 64px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      color: #1d1d1f;
+    }
+    .contest-part-title a {
+      color: inherit;
+      text-decoration: none;
+    }
+    .contest-part-title a:hover {
+      text-decoration: underline;
+    }
+
+    .contest-part-sub {
+      margin: 12px 0 0;
+      font-size: clamp(20px, 2.6vw, 34px);
+      font-weight: 600;
+      line-height: 1.3;
+      color: #555;
+    }
+    /* STAR HUNTER 大字下的日期行：复用打字机机制，视觉对齐 .contest-part-sub */
+    .sh-type-line {
+      margin: 12px 0 0;
+      font-size: clamp(20px, 2.6vw, 30px);
+      font-weight: 600;
+      line-height: 1.3;
+      color: #555;
+    }
+    .sh-gallery {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 26px;
+      /* 1100×1.45：两张图同步放大 1.45 倍 */
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .sh-shot {
+      position: relative;
+      margin: 0;
+      min-width: 0;
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .sh-shot img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 20px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+      cursor: zoom-in;
+      transition: box-shadow 0.45s ease;
+    }
+    .sh-shot figcaption {
+      display: block;
+      width: fit-content;
+      margin: 12px auto 0;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      font-size: 16px;
+      line-height: 1.4;
+      color: #1d1d1f;
+    }
+    @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+      .sh-shot:hover {
+        transform: translateY(-6px);
+      }
+      .sh-shot:hover img {
+        box-shadow: 0 22px 54px rgba(0, 0, 0, 0.18);
+      }
+    }
+    @media (max-width: 820px) {
+      .contest-part-head { margin-bottom: 40px; }
+      .contest-part-head-after { margin-top: 88px; }
+      .sh-gallery { grid-template-columns: minmax(0, 1fr); }
+    }
     /* 证书栏目现为白底，标题沿用默认主蓝（.section-title） */
 
     .cert-name {
@@ -2653,7 +2749,7 @@
         text-align: left;
       }
       .analysis-grid { gap: 18px; }
-      .analysis-cap { font-size: 13px; line-height: 1.6; gap: 8px; margin-top: 10px; }
+      .analysis-cap { font-size: 13px; line-height: 1.6; gap: 8px; margin-top: 0; }
 
       .contest-layout { gap: 14px; }
       .contest-layout + .contest-layout { margin-top: 30px; }
@@ -2663,7 +2759,13 @@
       .contest-text-center .contest-line-1 { font-size: 26px; }
       .contest-text-center .contest-line-2 { font-size: 15px; }
       .contest-layout-award { gap: 10px; }
-
+      /* 新增：分部分标题 + STAR HUNTER（移动端） */
+      .contest-part-head { margin-bottom: 28px; }
+      .contest-part-head-after { margin-top: 64px; }
+      .contest-part-title { font-size: 32px; }
+      .contest-part-sub { font-size: 18px; margin-top: 8px; }
+      .sh-type-line { font-size: 18px; margin-top: 8px; }
+      .sh-gallery { gap: 14px; }
       /* ---------- 11. 联系 ---------- */
       .contact-layout {
         flex-direction: column;
@@ -3043,9 +3145,15 @@
   <section id="contest" class="section-white">
     <h2 class="section-title reveal">竞赛项目</h2>
 
+    <!-- 新增：竞赛第一部分标题 -->
+    <div class="contest-part-head reveal">
+      <h3 class="contest-part-title"><a href="http://urc.ilur.org/" target="_blank" rel="noopener">RST</a></h3>
+      <p class="contest-part-sub">第十九届先进机器人及仿真技术大赛</p>
+    </div>
+
+
     <!-- 竞赛辅助分析图：放在本栏目最前面（赛前仿真 → 赛后诊断 → 控制参数） -->
     <div class="contest-analysis reveal">
-      <p class="analysis-lead">14.43s 不是碰出来的：路径先写成仿真，再拿逐帧日志拆开，时间丢在哪一段一目了然。</p>
       <div class="analysis-grid">
         <figure class="analysis-item analysis-item-wide">
           <div class="analysis-media">
@@ -3101,8 +3209,24 @@
         <img src="RST国赛二等奖.jpg" alt="第十九届先进机器人及仿真技术大赛 国赛二等奖证书" class="zoomable" data-zoom-group="contest" loading="lazy">
       </div>
     </div>
+    <!-- 新增：竞赛第二部分 STAR HUNTER -->
+    <div class="contest-part-head contest-part-head-after reveal">
+      <h3 class="contest-part-title"><a href="https://0x00.community/zh-CN/events/star-hunter/#shortlist" target="_blank" rel="noopener">STAR HUNTER</a></h3>
+      <div class="contest-text">
+        <p class="contest-line sh-type-line">2026年12月17号，0x00千星项目迁移赛排名公示</p>
+      </div>
+    </div>
+    <div class="sh-gallery reveal">
+      <figure class="sh-shot">
+        <img src="StarHunter-领奖信息-裁剪.jpg" alt="Star Hunter 领奖信息" class="zoomable" data-zoom-group="star-hunter" loading="lazy">
+        <figcaption>领奖信息</figcaption>
+      </figure>
+      <figure class="sh-shot">
+        <img src="StarHunter-排行榜-裁剪.jpg" alt="Star Hunter 名次奖排行榜" class="zoomable" data-zoom-group="star-hunter" loading="lazy">
+        <figcaption>名次奖排行榜</figcaption>
+      </figure>
+    </div>
   </section>
-
   <!-- ========== 联系 ========== -->
   <section id="contact" class="section-transparent">
     <h2 class="section-title reveal">联系</h2>
